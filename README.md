@@ -1,0 +1,51 @@
+# ERP Fiscal
+
+Sistema próprio de gestão para importadora: emissão de NF-e, importação (DI/DUIMP),
+estoque, financeiro e câmbio. O cálculo de impostos é feito aqui; a assinatura e a
+transmissão à SEFAZ passam por uma API de emissão (Focus NFe).
+
+## Como rodar
+
+```bash
+python -m venv .venv
+.venv/bin/pip install -r requirements.txt     # no Windows: .venv\Scripts\pip
+.venv/bin/python manage.py migrate
+.venv/bin/python manage.py configurar_secco   # empresa, alíquotas e operações fiscais
+.venv/bin/python manage.py createsuperuser
+.venv/bin/python manage.py runserver
+```
+
+Depois abra http://localhost:8000/admin.
+
+Variáveis de ambiente (nunca colocar no código):
+
+| Variável | Para que serve |
+| --- | --- |
+| `DJANGO_SECRET_KEY` | Chave do Django em produção |
+| `DJANGO_DEBUG` | `0` em produção |
+| `DJANGO_ALLOWED_HOSTS` | Domínios permitidos, separados por vírgula |
+| `DATABASE_URL` | PostgreSQL em produção (sem ela, usa SQLite local) |
+| `FOCUS_NFE_TOKEN` | Token da API de emissão |
+| `FOCUS_NFE_AMBIENTE` | `homologacao` (padrão) ou `producao` |
+
+## Testes
+
+```bash
+.venv/bin/python manage.py test
+```
+
+Os testes do motor fiscal (`fiscal/tests`) comparam o cálculo com notas reais já
+autorizadas pela SEFAZ: venda em SC (5102), interestadual (6102), não contribuinte
+com DIFAL (6108) e importação (3102, 56 itens).
+
+## Estrutura
+
+- `fiscal/motor.py`: cálculo dos impostos em Python puro (ICMS, IPI, PIS, COFINS, IBS, CBS, DIFAL, crédito presumido, importação).
+- `fiscal/servicos.py`: liga o banco ao motor.
+- `cadastros/`: empresas emitentes, clientes/fornecedores e produtos.
+- `fiscal/`: operações fiscais, alíquotas por UF, notas e itens.
+
+## Transição
+
+O sistema emite numa série própria (padrão 2), separada da série usada no sistema
+anterior. Os dois podem rodar em paralelo até a conferência terminar.
