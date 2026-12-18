@@ -37,6 +37,17 @@ Variáveis de ambiente (nunca colocar no código):
 | `FOCUS_NFE_TOKEN` | Token da API de emissão |
 | `FOCUS_NFE_AMBIENTE` | `homologacao` (padrão) ou `producao` |
 
+## Publicar na nuvem (Render)
+
+1. Crie uma conta em https://render.com e conecte o GitHub.
+2. New > Blueprint > escolha este repositório. O `render.yaml` cria o banco e o sistema.
+3. Preencha as variáveis pedidas: `FOCUS_NFE_TOKEN` e o usuário de acesso
+   (`DJANGO_SUPERUSER_USERNAME`, `DJANGO_SUPERUSER_EMAIL`, `DJANGO_SUPERUSER_PASSWORD`).
+4. Abra o endereço que o Render mostrar e entre em `/admin`.
+
+O sistema começa em homologação (`FOCUS_NFE_AMBIENTE=homologacao`). Só troque para
+`producao` depois da conferência com o contador.
+
 ## Testes
 
 ```bash

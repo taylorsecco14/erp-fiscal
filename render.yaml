@@ -1,0 +1,39 @@
+# Blueprint do Render: cria o banco PostgreSQL e o sistema web.
+# No painel do Render: New > Blueprint > escolher este repositório.
+databases:
+  - name: erp-fiscal-db
+    plan: basic-256mb
+    databaseName: erp_fiscal
+    user: erp_fiscal
+    region: virginia
+
+services:
+  - type: web
+    name: erp-fiscal
+    runtime: python
+    plan: starter
+    region: virginia
+    buildCommand: ./build.sh
+    startCommand: gunicorn config.wsgi:application --workers 2 --timeout 120
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.1
+      - key: DATABASE_URL
+        fromDatabase:
+          name: erp-fiscal-db
+          property: connectionString
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_DEBUG
+        value: "0"
+      - key: FOCUS_NFE_AMBIENTE
+        value: homologacao
+      - key: FOCUS_NFE_TOKEN
+        sync: false
+      # Primeiro acesso: preencha no painel do Render (a senha nunca fica no código).
+      - key: DJANGO_SUPERUSER_USERNAME
+        sync: false
+      - key: DJANGO_SUPERUSER_EMAIL
+        sync: false
+      - key: DJANGO_SUPERUSER_PASSWORD
+        sync: false
