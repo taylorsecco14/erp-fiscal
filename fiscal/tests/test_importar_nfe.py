@@ -1,4 +1,5 @@
 from decimal import Decimal as D
+from io import StringIO
 from pathlib import Path
 
 from django.core.management import call_command
@@ -13,7 +14,7 @@ XML = (Path(__file__).parent / "dados" / "nfe_venda_exemplo.xml").read_bytes()
 
 class ImportarXml(TestCase):
     def setUp(self):
-        call_command("configurar_secco", stdout=open("/dev/null", "w"))
+        call_command("configurar_secco", stdout=StringIO())
 
     def test_cria_cliente_produtos_e_nota_historica(self):
         r = importar_xml(XML)

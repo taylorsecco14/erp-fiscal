@@ -2,6 +2,7 @@
 
 from datetime import date
 from decimal import Decimal as D
+from io import StringIO
 
 from django.core.management import call_command
 from django.test import TestCase
@@ -36,7 +37,7 @@ class SessaoFalsa:
 
 class Base(TestCase):
     def setUp(self):
-        call_command("configurar_secco", stdout=open("/dev/null", "w"))
+        call_command("configurar_secco", stdout=StringIO())
         self.empresa = Empresa.objects.get(cnpj="02355673000190")
         self.produto = Produto.objects.create(
             empresa=self.empresa, codigo="1864251014", descricao="BOB ESPONJA NATAL 18CM", ncm="95030031",

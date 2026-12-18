@@ -1,6 +1,7 @@
 """Prepara o sistema para rodar no computador. Pode ser rodado de novo sem estragar nada."""
 
 import secrets
+import sys
 from pathlib import Path
 
 from django.conf import settings
@@ -48,6 +49,12 @@ class Command(BaseCommand):
         call_command("collectstatic", interactive=False, verbosity=0)
         call_command("configurar_secco")
         if not get_user_model().objects.filter(is_superuser=True).exists():
-            self.stdout.write("\nCrie agora o seu usuário de acesso (a senha é só sua, digite você mesmo):")
-            call_command("createsuperuser")
+            if sys.stdin is None or not sys.stdin.isatty():
+                self.stdout.write("\nFalta criar o usuário. Rode numa janela: python manage.py createsuperuser")
+            else:
+                self.stdout.write("\nCrie agora o seu usuário de acesso (a senha é só sua, digite você mesmo):")
+                try:
+                    call_command("createsuperuser")
+                except (EOFError, KeyboardInterrupt):
+                    self.stdout.write("\nUsuário não criado. Rode depois: python manage.py createsuperuser")
         self.stdout.write(self.style.SUCCESS("\nInstalação concluída."))

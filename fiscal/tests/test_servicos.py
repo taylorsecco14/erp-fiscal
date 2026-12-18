@@ -1,6 +1,7 @@
 """Fluxo completo no banco: cadastros + operação + nota + cálculo."""
 
 from decimal import Decimal as D
+from io import StringIO
 
 from django.core.management import call_command
 from django.test import TestCase
@@ -13,7 +14,7 @@ from fiscal.servicos import calcular_nota
 
 class FluxoDeVenda(TestCase):
     def setUp(self):
-        call_command("configurar_secco", stdout=open("/dev/null", "w"))
+        call_command("configurar_secco", stdout=StringIO())
         self.empresa = Empresa.objects.get(cnpj="02355673000190")
         self.produto = Produto.objects.create(
             empresa=self.empresa, codigo="P1", descricao="PELUCIA", ncm="95030031",
