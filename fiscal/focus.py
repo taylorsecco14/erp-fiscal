@@ -17,7 +17,7 @@ from django.utils import timezone
 
 from cadastros.models import so_digitos
 
-from .models import NotaFiscal
+from .models import CartaCorrecao, Inutilizacao, NotaFiscal
 from .motor import ErroFiscal
 
 URLS = {
@@ -310,6 +310,12 @@ class ClienteFocus:
     def carta_correcao(self, referencia: str, correcao: str) -> tuple[int, dict]:
         return self._chamar("POST", f"/v2/nfe/{referencia}/carta_correcao", json={"correcao": correcao})
 
+    def inutilizar(self, dados: dict) -> tuple[int, dict]:
+        return self._chamar("POST", "/v2/nfe/inutilizacao", json=dados)
+
+    def url_arquivo(self, caminho: str) -> str:
+        return f"{self.base}{caminho}" if caminho.startswith("/") else caminho
+
     def baixar(self, caminho: str) -> bytes:
         resposta = self.http.get(f"{self.base}{caminho}", timeout=60)
         resposta.raise_for_status()
@@ -391,3 +397,54 @@ def cancelar(nota: NotaFiscal, justificativa: str, cliente: ClienteFocus | None 
         raise ErroFiscal(nota.mensagem_sefaz or f"Erro {codigo} ao cancelar.")
     nota.save()
     return nota
+
+
+def url_arquivo(nota: NotaFiscal, caminho: str) -> str:
+    if not caminho:
+        return ""
+    return f"{URLS.get(nota.ambiente, URLS['homologacao'])}{caminho}" if caminho.startswith("/") else caminho
+
+
+def emitir_carta_correcao(carta: CartaCorrecao, cliente: ClienteFocus | None = None) -> CartaCorrecao:
+    texto = carta.correcao.strip()
+    if not 15 <= len(texto) <= 1000:
+        raise ErroFiscal("A correção precisa ter entre 15 e 1000 caracteres.")
+    nota = carta.nota
+    if nota.status != NotaFiscal.Status.AUTORIZADA:
+        raise ErroFiscal("Só dá para corrigir nota autorizada.")
+    cliente = cliente or ClienteFocus(ambiente=nota.ambiente)
+    codigo, corpo = cliente.carta_correcao(nota.referencia_api, texto)
+    carta.status = corpo.get("status", "") or str(codigo)
+    carta.sequencia = corpo.get("numero_carta_correcao") or carta.sequencia
+    carta.protocolo = corpo.get("protocolo", "")
+    carta.mensagem_sefaz = corpo.get("mensagem_sefaz") or corpo.get("mensagem") or ""
+    carta.caminho_pdf = corpo.get("caminho_pdf_carta_correcao", "")
+    carta.save()
+    if codigo != 200 or carta.status != "autorizado":
+        raise ErroFiscal(carta.mensagem_sefaz or f"Erro {codigo} na carta de correção.")
+    return carta
+
+
+def inutilizar(inut: Inutilizacao, cliente: ClienteFocus | None = None) -> Inutilizacao:
+    if inut.numero_final < inut.numero_inicial:
+        raise ErroFiscal("O número final precisa ser maior ou igual ao inicial.")
+    if not 15 <= len(inut.justificativa.strip()) <= 255:
+        raise ErroFiscal("A justificativa precisa ter entre 15 e 255 caracteres.")
+    cliente = cliente or ClienteFocus()
+    inut.ambiente = cliente.ambiente
+    codigo, corpo = cliente.inutilizar(
+        {
+            "cnpj": so_digitos(inut.empresa.cnpj),
+            "serie": str(inut.serie),
+            "numero_inicial": str(inut.numero_inicial),
+            "numero_final": str(inut.numero_final),
+            "justificativa": inut.justificativa.strip(),
+        }
+    )
+    inut.status = corpo.get("status", "") or str(codigo)
+    inut.protocolo = corpo.get("protocolo_sefaz", "") or corpo.get("protocolo", "")
+    inut.mensagem_sefaz = corpo.get("mensagem_sefaz") or corpo.get("mensagem") or ""
+    inut.save()
+    if codigo != 200 or inut.status != "autorizado":
+        raise ErroFiscal(inut.mensagem_sefaz or f"Erro {codigo} na inutilização.")
+    return inut

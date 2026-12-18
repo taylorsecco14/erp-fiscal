@@ -320,3 +320,43 @@ class ItemNota(models.Model):
             if not self.informacoes_adicionais:
                 self.informacoes_adicionais = p.informacoes_adicionais
         super().save(*args, **kwargs)
+
+
+class CartaCorrecao(models.Model):
+    nota = models.ForeignKey(NotaFiscal, on_delete=models.PROTECT, related_name="cartas_correcao")
+    correcao = models.TextField("correção", help_text="Entre 15 e 1000 caracteres. Não corrige valores, impostos nem destinatário.")
+    sequencia = models.PositiveIntegerField("sequência", null=True, blank=True)
+    status = models.CharField(max_length=20, blank=True)
+    protocolo = models.CharField(max_length=20, blank=True)
+    mensagem_sefaz = models.TextField(blank=True)
+    caminho_pdf = models.CharField(max_length=255, blank=True)
+    criada_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "carta de correção"
+        verbose_name_plural = "cartas de correção"
+        ordering = ["-criada_em"]
+
+    def __str__(self):
+        return f"CC-e {self.sequencia or '-'} da {self.nota}"
+
+
+class Inutilizacao(models.Model):
+    empresa = models.ForeignKey(Empresa, on_delete=models.PROTECT)
+    ambiente = models.CharField(max_length=12, default="homologacao")
+    serie = models.PositiveIntegerField("série")
+    numero_inicial = models.PositiveIntegerField("número inicial")
+    numero_final = models.PositiveIntegerField("número final")
+    justificativa = models.CharField(max_length=255)
+    status = models.CharField(max_length=20, blank=True)
+    protocolo = models.CharField(max_length=20, blank=True)
+    mensagem_sefaz = models.TextField(blank=True)
+    criada_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "inutilização de numeração"
+        verbose_name_plural = "inutilizações de numeração"
+        ordering = ["-criada_em"]
+
+    def __str__(self):
+        return f"Série {self.serie}: {self.numero_inicial} a {self.numero_final}"

@@ -179,3 +179,56 @@ class Transmitir(Base):
         nota.status = NotaFiscal.Status.AUTORIZADA
         with self.assertRaises(ErroFiscal):
             focus.cancelar(nota, "curta", focus.ClienteFocus("tok", "homologacao", SessaoFalsa()))
+
+
+class CartaEInutilizacao(Base):
+    def nota_autorizada(self):
+        nota = self.nota()
+        nota.status = NotaFiscal.Status.AUTORIZADA
+        nota.ambiente = "homologacao"
+        nota.referencia_api = "1-homo-2-1"
+        nota.save()
+        return nota
+
+    def test_carta_de_correcao_autorizada(self):
+        from fiscal.models import CartaCorrecao
+
+        sessao = SessaoFalsa((200, {"status": "autorizado", "numero_carta_correcao": 1, "protocolo": "142260000000002",
+                                    "mensagem_sefaz": "Evento registrado", "caminho_pdf_carta_correcao": "/arquivos/cce.pdf"}))
+        carta = CartaCorrecao(nota=self.nota_autorizada(), correcao="Corrigir o peso bruto para 120 kg.")
+        focus.emitir_carta_correcao(carta, focus.ClienteFocus("tok", "homologacao", sessao))
+        self.assertEqual((carta.sequencia, carta.status, carta.caminho_pdf), (1, "autorizado", "/arquivos/cce.pdf"))
+        metodo, url, kwargs = sessao.chamadas[0]
+        self.assertEqual(url, "https://homologacao.focusnfe.com.br/v2/nfe/1-homo-2-1/carta_correcao")
+        self.assertEqual(kwargs["json"]["correcao"], "Corrigir o peso bruto para 120 kg.")
+
+    def test_carta_so_para_nota_autorizada(self):
+        from fiscal.models import CartaCorrecao
+
+        carta = CartaCorrecao(nota=self.nota(), correcao="Corrigir o peso bruto para 120 kg.")
+        with self.assertRaises(ErroFiscal):
+            focus.emitir_carta_correcao(carta, focus.ClienteFocus("tok", "homologacao", SessaoFalsa()))
+
+    def test_inutilizacao(self):
+        from fiscal.models import Inutilizacao
+
+        sessao = SessaoFalsa((200, {"status": "autorizado", "protocolo_sefaz": "142260000000003"}))
+        inut = Inutilizacao(empresa=self.empresa, serie=2, numero_inicial=5, numero_final=7,
+                            justificativa="Numeração pulada por falha no sistema.")
+        focus.inutilizar(inut, focus.ClienteFocus("tok", "homologacao", sessao))
+        self.assertEqual((inut.status, inut.protocolo, inut.ambiente), ("autorizado", "142260000000003", "homologacao"))
+        dados = sessao.chamadas[0][2]["json"]
+        self.assertEqual((dados["cnpj"], dados["numero_inicial"], dados["numero_final"]), ("02355673000190", "5", "7"))
+
+    def test_inutilizacao_recusa_faixa_invertida(self):
+        from fiscal.models import Inutilizacao
+
+        inut = Inutilizacao(empresa=self.empresa, serie=2, numero_inicial=9, numero_final=7,
+                            justificativa="Numeração pulada por falha no sistema.")
+        with self.assertRaises(ErroFiscal):
+            focus.inutilizar(inut, focus.ClienteFocus("tok", "homologacao", SessaoFalsa()))
+
+    def test_link_do_danfe(self):
+        nota = self.nota_autorizada()
+        self.assertEqual(focus.url_arquivo(nota, "/arquivos/x.pdf"), "https://homologacao.focusnfe.com.br/arquivos/x.pdf")
+        self.assertEqual(focus.url_arquivo(nota, ""), "")

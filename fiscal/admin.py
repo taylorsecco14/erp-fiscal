@@ -1,7 +1,8 @@
 from django.contrib import admin, messages
+from django.utils.html import format_html
 
 from . import focus
-from .models import AliquotaUF, DeclaracaoImportacao, ItemNota, NotaFiscal, Operacao
+from .models import AliquotaUF, CartaCorrecao, DeclaracaoImportacao, Inutilizacao, ItemNota, NotaFiscal, Operacao
 from .motor import ErroFiscal
 from .servicos import calcular_nota
 
@@ -52,7 +53,7 @@ class NotaFiscalAdmin(admin.ModelAdmin):
     inlines = [DeclaracaoImportacaoInline, ItemNotaInline]
     actions = ["recalcular", "transmitir", "consultar"]
     readonly_fields = (
-        "status", "ambiente", "serie", "numero", "data_emissao", "chave", "protocolo", "mensagem_sefaz",
+        "arquivos", "status", "ambiente", "serie", "numero", "data_emissao", "chave", "protocolo", "mensagem_sefaz",
         "valor_produtos", "valor_ipi", "base_icms", "valor_icms", "valor_pis", "valor_cofins",
         "base_ibs_cbs", "valor_cbs", "valor_ibs", "valor_difal", "valor_credito_presumido", "valor_total",
     )
@@ -61,7 +62,7 @@ class NotaFiscalAdmin(admin.ModelAdmin):
         ("Transporte", {"fields": (("modalidade_frete", "transportadora"), ("volumes", "especie", "marca"), ("peso_liquido", "peso_bruto"))}),
         ("Totais calculados", {"fields": (("valor_produtos", "valor_ipi", "valor_total"), ("base_icms", "valor_icms", "valor_difal", "valor_credito_presumido"), ("valor_pis", "valor_cofins"), ("base_ibs_cbs", "valor_cbs", "valor_ibs"))}),
         ("Informações complementares", {"fields": ("informacoes_complementares",)}),
-        ("SEFAZ", {"fields": (("status", "ambiente", "serie", "numero", "data_emissao"), "chave", "protocolo", "mensagem_sefaz")}),
+        ("SEFAZ", {"fields": (("status", "ambiente", "serie", "numero", "data_emissao"), "chave", "protocolo", "mensagem_sefaz", "arquivos")}),
     )
 
     def save_related(self, request, form, formsets, change):
@@ -81,6 +82,20 @@ class NotaFiscalAdmin(admin.ModelAdmin):
             except ErroFiscal as erro:
                 messages.error(request, f"{nota}: {erro}")
 
+    @admin.display(description="DANFE e XML")
+    def arquivos(self, nota):
+        links = [
+            (rotulo, focus.url_arquivo(nota, caminho))
+            for rotulo, caminho in (("DANFE (PDF)", nota.caminho_danfe), ("XML", nota.caminho_xml))
+            if caminho
+        ]
+        if not links:
+            return "-"
+        return format_html(
+            " · ".join(['<a href="{}" target="_blank" rel="noopener">{}</a>'] * len(links)),
+            *[v for rotulo, url in links for v in (url, rotulo)],
+        )
+
     @admin.action(description="Enviar para a SEFAZ")
     def transmitir(self, request, queryset):
         for nota in queryset:
@@ -99,3 +114,34 @@ class NotaFiscalAdmin(admin.ModelAdmin):
                 messages.info(request, f"{nota}: {nota.get_status_display()} {nota.mensagem_sefaz}")
             except ErroFiscal as erro:
                 messages.error(request, f"{nota}: {erro}")
+
+
+@admin.register(CartaCorrecao)
+class CartaCorrecaoAdmin(admin.ModelAdmin):
+    list_display = ("__str__", "status", "criada_em")
+    autocomplete_fields = ("nota",)
+    readonly_fields = ("sequencia", "status", "protocolo", "mensagem_sefaz", "caminho_pdf")
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if not change:
+            try:
+                focus.emitir_carta_correcao(obj)
+                messages.success(request, "Carta de correção autorizada.")
+            except ErroFiscal as erro:
+                messages.error(request, f"Carta de correção não autorizada: {erro}")
+
+
+@admin.register(Inutilizacao)
+class InutilizacaoAdmin(admin.ModelAdmin):
+    list_display = ("__str__", "empresa", "ambiente", "status", "criada_em")
+    readonly_fields = ("ambiente", "status", "protocolo", "mensagem_sefaz")
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if not change:
+            try:
+                focus.inutilizar(obj)
+                messages.success(request, "Numeração inutilizada.")
+            except ErroFiscal as erro:
+                messages.error(request, f"Inutilização não autorizada: {erro}")
