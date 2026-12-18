@@ -17,6 +17,15 @@ python -m venv .venv
 
 Depois abra http://localhost:8000/admin.
 
+Para trazer clientes, produtos e o histórico do sistema anterior, exporte os XMLs
+das notas autorizadas (pode ser um .zip) e rode:
+
+```bash
+.venv/bin/python manage.py importar_xml_nfe pasta_ou_arquivo.zip
+```
+
+Rodar de novo com os mesmos arquivos não duplica nada.
+
 Variáveis de ambiente (nunca colocar no código):
 
 | Variável | Para que serve |
@@ -42,6 +51,8 @@ com DIFAL (6108) e importação (3102, 56 itens).
 
 - `fiscal/motor.py`: cálculo dos impostos em Python puro (ICMS, IPI, PIS, COFINS, IBS, CBS, DIFAL, crédito presumido, importação).
 - `fiscal/servicos.py`: liga o banco ao motor.
+- `fiscal/focus.py`: monta o JSON da nota e conversa com a API de emissão (enviar, consultar, cancelar, carta de correção).
+- `fiscal/importar_nfe.py`: importa XMLs de notas autorizadas (migração e histórico).
 - `cadastros/`: empresas emitentes, clientes/fornecedores e produtos.
 - `fiscal/`: operações fiscais, alíquotas por UF, notas e itens.
 
