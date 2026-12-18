@@ -19,6 +19,7 @@ from cadastros.models import so_digitos
 
 from .models import CartaCorrecao, Inutilizacao, NotaFiscal
 from .motor import ErroFiscal
+from .sinais import avisar_mudanca
 
 URLS = {
     "homologacao": "https://homologacao.focusnfe.com.br",
@@ -358,6 +359,7 @@ def transmitir(nota: NotaFiscal, cliente: ClienteFocus | None = None) -> NotaFis
     nota.data_emissao = timezone.localtime()
     nota.referencia_api = nota.referencia_api or f"{nota.empresa_id}-{nota.ambiente[:4]}-{nota.serie}-{nota.numero}"
     payload = montar_payload(nota, cliente.ambiente)
+    anterior = nota.status
     codigo, corpo = cliente.emitir(nota.referencia_api, payload)
     if codigo in (200, 201, 202):
         nota.status = NotaFiscal.Status.PROCESSANDO
@@ -367,6 +369,7 @@ def transmitir(nota: NotaFiscal, cliente: ClienteFocus | None = None) -> NotaFis
         _aplicar_retorno(nota, corpo)
         nota.mensagem_sefaz = nota.mensagem_sefaz or f"Erro {codigo} na API de emissão."
     nota.save()
+    avisar_mudanca(nota, anterior)
     return nota
 
 
@@ -374,10 +377,12 @@ def consultar(nota: NotaFiscal, cliente: ClienteFocus | None = None) -> NotaFisc
     if not nota.referencia_api:
         raise ErroFiscal("Essa nota ainda não foi enviada.")
     cliente = cliente or ClienteFocus(ambiente=nota.ambiente)
+    anterior = nota.status
     codigo, corpo = cliente.consultar(nota.referencia_api)
     if codigo == 200:
         _aplicar_retorno(nota, corpo)
         nota.save()
+        avisar_mudanca(nota, anterior)
     else:
         raise ErroFiscal(corpo.get("mensagem") or f"Erro {codigo} ao consultar.")
     return nota
@@ -390,12 +395,14 @@ def cancelar(nota: NotaFiscal, justificativa: str, cliente: ClienteFocus | None 
     if nota.status != NotaFiscal.Status.AUTORIZADA:
         raise ErroFiscal("Só nota autorizada pode ser cancelada.")
     cliente = cliente or ClienteFocus(ambiente=nota.ambiente)
+    anterior = nota.status
     codigo, corpo = cliente.cancelar(nota.referencia_api, justificativa)
     _aplicar_retorno(nota, corpo)
     if codigo != 200 or corpo.get("status") != "cancelado":
         nota.save()
         raise ErroFiscal(nota.mensagem_sefaz or f"Erro {codigo} ao cancelar.")
     nota.save()
+    avisar_mudanca(nota, anterior)
     return nota
 
 

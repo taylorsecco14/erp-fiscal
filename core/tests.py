@@ -57,3 +57,26 @@ class PrimeiroAcesso(TestCase):
     def test_nao_funciona_de_fora_do_computador(self):
         resposta = self.client.get("/primeiro-acesso/", REMOTE_ADDR="203.0.113.9")
         self.assertEqual(resposta.status_code, 403)
+
+
+@override_settings(STORAGES=ARMAZENAMENTO_SIMPLES)
+class TelasDoAdmin(TestCase):
+    """Todas as listas e telas de inclusão abrem sem erro."""
+
+    def test_telas_abrem(self):
+        from io import StringIO
+
+        from django.contrib import admin
+        from django.contrib.auth import get_user_model
+        from django.core.management import call_command
+        from django.urls import reverse
+
+        call_command("configurar_secco", stdout=StringIO())
+        usuario = get_user_model().objects.create_superuser("t", "", "Senha-forte-123")
+        self.client.force_login(usuario)
+        for modelo, modelo_admin in admin.site._registry.items():
+            info = (modelo._meta.app_label, modelo._meta.model_name)
+            with self.subTest(modelo=info):
+                self.assertEqual(self.client.get(reverse("admin:%s_%s_changelist" % info)).status_code, 200)
+                if modelo_admin.has_add_permission(type("R", (), {"user": usuario})()):
+                    self.assertEqual(self.client.get(reverse("admin:%s_%s_add" % info)).status_code, 200)

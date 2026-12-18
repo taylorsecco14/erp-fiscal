@@ -167,5 +167,5 @@ def _gravar_totais(nota: NotaFiscal, resultado: motor.ResultadoNota) -> None:
     nota.valor_total = t.valor_nota
     automaticas = "\n".join(resultado.observacoes)
     base = nota.operacao.informacoes_complementares.strip()
-    nota.informacoes_complementares = "\n".join(x for x in (base, automaticas) if x)
+    nota.informacoes_complementares = "\n".join(x for x in (base, nota.observacoes.strip(), automaticas) if x)
     nota.save()

@@ -153,6 +153,9 @@ class NotaFiscal(models.Model):
     )
     forma_pagamento = models.CharField("forma de pagamento", max_length=2, choices=FORMAS_PAGAMENTO, default="15")
 
+    observacoes = models.TextField(
+        "observações desta nota", blank=True, help_text="Entram nas informações complementares junto com o texto da operação."
+    )
     informacoes_complementares = models.TextField(blank=True)
     referencia_pedido = models.CharField("pedido / processo", max_length=120, blank=True)
 

@@ -76,6 +76,9 @@ INSTALLED_APPS = [
     "core",
     "cadastros",
     "fiscal",
+    "estoque",
+    "vendas",
+    "financeiro",
 ]
 
 MIDDLEWARE = [

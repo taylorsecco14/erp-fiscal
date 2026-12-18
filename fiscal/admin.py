@@ -53,7 +53,7 @@ class NotaFiscalAdmin(admin.ModelAdmin):
     inlines = [DeclaracaoImportacaoInline, ItemNotaInline]
     actions = ["recalcular", "transmitir", "consultar"]
     readonly_fields = (
-        "arquivos", "status", "ambiente", "serie", "numero", "data_emissao", "chave", "protocolo", "mensagem_sefaz",
+        "informacoes_complementares", "arquivos", "status", "ambiente", "serie", "numero", "data_emissao", "chave", "protocolo", "mensagem_sefaz",
         "valor_produtos", "valor_ipi", "base_icms", "valor_icms", "valor_pis", "valor_cofins",
         "base_ibs_cbs", "valor_cbs", "valor_ibs", "valor_difal", "valor_credito_presumido", "valor_total",
     )
@@ -61,7 +61,7 @@ class NotaFiscalAdmin(admin.ModelAdmin):
         (None, {"fields": ("empresa", "operacao", "destinatario", ("consumidor_final", "presenca"), ("indicador_pagamento", "forma_pagamento"), "referencia_pedido")}),
         ("Transporte", {"fields": (("modalidade_frete", "transportadora"), ("volumes", "especie", "marca"), ("peso_liquido", "peso_bruto"))}),
         ("Totais calculados", {"fields": (("valor_produtos", "valor_ipi", "valor_total"), ("base_icms", "valor_icms", "valor_difal", "valor_credito_presumido"), ("valor_pis", "valor_cofins"), ("base_ibs_cbs", "valor_cbs", "valor_ibs"))}),
-        ("Informações complementares", {"fields": ("informacoes_complementares",)}),
+        ("Informações complementares", {"fields": ("observacoes", "informacoes_complementares")}),
         ("SEFAZ", {"fields": (("status", "ambiente", "serie", "numero", "data_emissao"), "chave", "protocolo", "mensagem_sefaz", "arquivos")}),
     )
 

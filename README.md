@@ -92,6 +92,18 @@ com DIFAL (6108) e importação (3102, 56 itens).
 - `fiscal/importar_nfe.py`: importa XMLs de notas autorizadas (migração e histórico).
 - `cadastros/`: empresas emitentes, clientes/fornecedores e produtos.
 - `fiscal/`: operações fiscais, alíquotas por UF, notas e itens.
+- `fiscal/sinais.py`: avisa os outros módulos quando uma nota é autorizada ou cancelada.
+- `vendas/`: pedidos de venda (orçamento, aprovado, faturado). A ação "Gerar NF-e" cria a nota
+  já calculada, com o frete rateado entre os itens; depois é só conferir e transmitir.
+- `estoque/`: movimentos e posição de estoque com custo médio. Nota autorizada movimenta sozinha
+  (importação entra, venda sai) e nota cancelada estorna. Saldo inicial: lance um ajuste.
+  Custo de entrada da importação = produto + II + despesas aduaneiras + frete + seguro - desconto
+  (IPI, PIS, COFINS e ICMS ficam fora por serem recuperáveis; confirmar com o contador).
+- `financeiro/`: contas a receber e a pagar. Nota de venda autorizada gera as parcelas pela
+  condição de pagamento do pedido (ex.: 30/60/90); cancelamento cancela as parcelas em aberto.
+- `core/`: instalação no computador, cópia de segurança e primeiro acesso.
+
+Notas trazidas do sistema anterior pelo `importar_xml_nfe` não mexem em estoque nem no financeiro.
 
 ## Transição
 
