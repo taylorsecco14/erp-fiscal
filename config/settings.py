@@ -175,3 +175,6 @@ STORAGES = {
 # Integração com a API de emissão (Focus NFe). O token nunca fica no código nem no banco.
 FOCUS_NFE_TOKEN = os.environ.get("FOCUS_NFE_TOKEN", "")
 FOCUS_NFE_AMBIENTE = os.environ.get("FOCUS_NFE_AMBIENTE", "homologacao")  # "homologacao" ou "producao"
+
+# Permite escolher muitos XMLs soltos de uma vez na tela de importação.
+DATA_UPLOAD_MAX_NUMBER_FILES = 5000

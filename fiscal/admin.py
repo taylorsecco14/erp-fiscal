@@ -1,7 +1,11 @@
 from django.contrib import admin, messages
+from django.core.exceptions import PermissionDenied
+from django.template.response import TemplateResponse
+from django.urls import path
 from django.utils.html import format_html
 
 from . import focus
+from .importar_nfe import importar_lote, ler_zip
 from .models import AliquotaUF, CartaCorrecao, DeclaracaoImportacao, Inutilizacao, ItemNota, NotaFiscal, Operacao
 from .motor import ErroFiscal
 from .servicos import calcular_nota
@@ -64,6 +68,32 @@ class NotaFiscalAdmin(admin.ModelAdmin):
         ("Informações complementares", {"fields": ("observacoes", "informacoes_complementares")}),
         ("SEFAZ", {"fields": (("status", "ambiente", "serie", "numero", "data_emissao"), "chave", "protocolo", "mensagem_sefaz", "arquivos")}),
     )
+
+    def get_urls(self):
+        extra = [
+            path(
+                "importar-xml/",
+                self.admin_site.admin_view(self.importar_xml_view),
+                name="fiscal_notafiscal_importar_xml",
+            )
+        ]
+        return extra + super().get_urls()
+
+    def importar_xml_view(self, request):
+        if not self.has_add_permission(request):
+            raise PermissionDenied
+        relatorio = None
+        if request.method == "POST":
+            def arquivos():
+                for enviado in request.FILES.getlist("arquivos"):
+                    if enviado.name.lower().endswith(".zip"):
+                        yield from ler_zip(enviado.name, enviado)
+                    else:
+                        yield enviado.name, enviado.read()
+
+            relatorio = importar_lote(arquivos())
+        contexto = {**self.admin_site.each_context(request), "title": "Importar XMLs de notas", "relatorio": relatorio}
+        return TemplateResponse(request, "admin/fiscal/notafiscal/importar_xml.html", contexto)
 
     def save_related(self, request, form, formsets, change):
         super().save_related(request, form, formsets, change)

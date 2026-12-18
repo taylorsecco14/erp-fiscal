@@ -1,0 +1,31 @@
+{% extends "admin/base_site.html" %}
+{% block breadcrumbs %}
+<div class="breadcrumbs"><a href="{% url 'admin:index' %}">Início</a> &rsaquo;
+<a href="{% url 'admin:fiscal_notafiscal_changelist' %}">Notas fiscais</a> &rsaquo; Importar XMLs</div>
+{% endblock %}
+{% block content %}
+<div id="content-main" style="max-width: 48rem">
+  <p>Escolha os XMLs de notas já autorizadas, soltos ou dentro de um arquivo .zip. O sistema cria os
+  clientes, fornecedores e produtos que ainda não existem e guarda as notas como histórico.
+  Importar o mesmo arquivo de novo não duplica nada. Notas do histórico não mexem no estoque nem no financeiro.</p>
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    <p><input type="file" name="arquivos" accept=".xml,.zip" multiple required></p>
+    <div class="submit-row"><input type="submit" value="Importar" class="default"></div>
+  </form>
+  {% if relatorio %}
+    <h2>Resultado</h2>
+    <ul>
+      <li>Notas importadas: {{ relatorio.notas_criadas }}</li>
+      <li>Já existiam: {{ relatorio.notas_existentes }}</li>
+      <li>Clientes e fornecedores novos: {{ relatorio.participantes_criados }}</li>
+      <li>Produtos novos: {{ relatorio.produtos_criados }}</li>
+      <li>Arquivos com problema: {{ relatorio.erros|length }}</li>
+    </ul>
+    {% if relatorio.erros %}
+      <h3>Arquivos com problema</h3>
+      <ul>{% for erro in relatorio.erros|slice:":200" %}<li>{{ erro }}</li>{% endfor %}</ul>
+    {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

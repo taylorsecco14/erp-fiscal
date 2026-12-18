@@ -47,3 +47,34 @@ class ImportarXml(TestCase):
         sem_protocolo = XML.replace(b"<cStat>100</cStat>", b"<cStat>539</cStat>")
         with self.assertRaises(ErroImportacao):
             importar_xml(sem_protocolo)
+
+
+class TelaDeImportacao(TestCase):
+    def test_envia_zip_pela_tela(self):
+        import io
+        import zipfile
+
+        from django.contrib.auth import get_user_model
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import override_settings
+
+        call_command("configurar_secco", stdout=StringIO())
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as z:
+            z.writestr("nota.xml", XML)
+            z.writestr("lixo.xml", b"<nao-e-nfe/>")
+        usuario = get_user_model().objects.create_superuser("t", "", "Senha-forte-123")
+        self.client.force_login(usuario)
+        simples = {
+            "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+            "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+        }
+        with override_settings(STORAGES=simples):
+            self.assertContains(self.client.get("/admin/fiscal/notafiscal/"), "Importar XMLs")
+            resposta = self.client.post(
+                "/admin/fiscal/notafiscal/importar-xml/",
+                {"arquivos": SimpleUploadedFile("lote.zip", buffer.getvalue(), "application/zip")},
+            )
+        self.assertContains(resposta, "Notas importadas: 1")
+        self.assertContains(resposta, "Arquivos com problema: 1")
+        self.assertEqual(NotaFiscal.objects.filter(status=NotaFiscal.Status.AUTORIZADA).count(), 1)

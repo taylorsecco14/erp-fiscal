@@ -8,6 +8,8 @@ Rodar o mesmo XML duas vezes não duplica nada (a chave de acesso é única).
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
+import zipfile
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
@@ -306,3 +308,23 @@ def importar_xml(conteudo: bytes | str) -> Relatorio:
     nota.save(update_fields=["valor_credito_presumido"])
     relatorio.notas_criadas += 1
     return relatorio
+
+
+def ler_zip(nome: str, dados) -> Iterator[tuple[str, bytes]]:
+    """Lê os XMLs de um .zip (caminho ou arquivo aberto)."""
+    with zipfile.ZipFile(dados) as z:
+        for interno in sorted(n for n in z.namelist() if n.lower().endswith(".xml")):
+            yield f"{nome}/{interno}", z.read(interno)
+
+
+def importar_lote(arquivos) -> Relatorio:
+    """Importa vários XMLs; um arquivo com problema não impede os outros."""
+    total = Relatorio()
+    for nome, conteudo in arquivos:
+        try:
+            total.somar(importar_xml(conteudo))
+        except ErroImportacao as erro:
+            total.erros.append(f"{nome}: {erro}")
+        except Exception as erro:  # XML fora do padrão esperado: registra e segue
+            total.erros.append(f"{nome}: erro inesperado ({type(erro).__name__}: {erro})")
+    return total
