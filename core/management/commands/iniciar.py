@@ -39,7 +39,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **opts):
         porta = opts["porta"]
-        endereco = f"http://127.0.0.1:{porta}/admin/"
+        endereco = f"http://127.0.0.1:{porta}/"
         if porta_em_uso(porta):
             self.stdout.write(f"O sistema já está aberto. Abrindo {endereco}")
             if not opts["sem_navegador"]:
