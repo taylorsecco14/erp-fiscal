@@ -19,6 +19,27 @@ import dj_database_url
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
+def _carregar_env(arquivo: Path) -> None:
+    """Lê o arquivo .env (CHAVE=valor por linha). Variáveis já definidas no sistema têm prioridade."""
+    if not arquivo.exists():
+        return
+    for linha in arquivo.read_text(encoding="utf-8-sig").splitlines():
+        linha = linha.strip()
+        if not linha or linha.startswith("#") or "=" not in linha:
+            continue
+        chave, valor = linha.split("=", 1)
+        os.environ.setdefault(chave.strip(), valor.strip().strip('"').strip("'"))
+
+
+_carregar_env(BASE_DIR / ".env")
+
+# Onde ficam o banco e as cópias de segurança quando o sistema roda no computador (SQLite).
+PASTA_DADOS = Path(os.environ.get("ERP_PASTA_DADOS", BASE_DIR))
+PASTA_BACKUP = Path(os.environ.get("ERP_PASTA_BACKUP", PASTA_DADOS / "backups"))
+BACKUPS_MANTIDOS = int(os.environ.get("ERP_BACKUPS_MANTIDOS", "60"))
+PORTA_LOCAL = int(os.environ.get("ERP_PORTA", "8000"))
+
+
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
@@ -33,7 +54,9 @@ if os.environ.get("RENDER_EXTERNAL_HOSTNAME"):
     ALLOWED_HOSTS.append(os.environ["RENDER_EXTERNAL_HOSTNAME"])
 CSRF_TRUSTED_ORIGINS = [f"https://{h}" for h in ALLOWED_HOSTS if h not in ("localhost", "127.0.0.1")]
 
-if not DEBUG:
+# No computador o acesso é por http://127.0.0.1; HTTPS só na nuvem.
+ATRAS_DE_HTTPS = bool(os.environ.get("RENDER")) or os.environ.get("DJANGO_HTTPS") == "1"
+if not DEBUG and ATRAS_DE_HTTPS:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SECURE_SSL_REDIRECT = True
     SESSION_COOKIE_SECURE = True
@@ -50,6 +73,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "core",
     "cadastros",
     "fiscal",
 ]
@@ -88,12 +112,20 @@ WSGI_APPLICATION = "config.wsgi.application"
 # Database
 # https://docs.djangoproject.com/en/6.0/ref/settings/#databases
 
-DATABASES = {
-    "default": dj_database_url.config(
-        default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
-        conn_max_age=600,
-    )
-}
+if os.environ.get("DATABASE_URL"):  # nuvem (PostgreSQL)
+    DATABASES = {"default": dj_database_url.config(conn_max_age=600)}
+else:  # computador: um arquivo SQLite na pasta de dados
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": PASTA_DADOS / "db.sqlite3",
+            "OPTIONS": {
+                "transaction_mode": "IMMEDIATE",
+                "timeout": 20,
+                "init_command": "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;",
+            },
+        }
+    }
 
 
 # Password validation

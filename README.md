@@ -4,7 +4,26 @@ Sistema próprio de gestão para importadora: emissão de NF-e, importação (DI
 estoque, financeiro e câmbio. O cálculo de impostos é feito aqui; a assinatura e a
 transmissão à SEFAZ passam por uma API de emissão (Focus NFe).
 
-## Como rodar
+## Usar no computador (Windows)
+
+1. Instale o Python 3.13 (https://www.python.org/downloads/), marcando "Add python.exe to PATH".
+2. Baixe este repositório numa pasta (ex.: `D:\Claude\erp-fiscal`).
+3. Dê dois cliques em `instalar.bat`. Ele instala os componentes, cria o banco, cadastra a
+   Secco e pede para você criar o seu usuário e senha. No fim cria o atalho **ERP Fiscal** na
+   Área de Trabalho.
+4. Abra o arquivo `.env` da pasta no Bloco de Notas e cole o token da Focus NFe em
+   `FOCUS_NFE_TOKEN=`.
+5. Para usar, clique no atalho **ERP Fiscal**. Abre uma janela preta (deixe aberta) e o
+   navegador em http://127.0.0.1:8000/admin/. Para desligar, feche a janela.
+
+Cópia de segurança: toda vez que o sistema abre (e uma vez por dia, se ficar ligado), o banco
+é copiado para a pasta `ERP_PASTA_BACKUP` do `.env`. Se houver Dropbox no computador, a
+instalação já aponta para `Dropbox\ERP Fiscal - backups`. Ficam as 60 cópias mais novas.
+Cópia na hora: `.venv\Scripts\python manage.py backup_banco`.
+
+Para pegar a versão nova do sistema: `atualizar.bat` (faz cópia de segurança antes).
+
+## Rodar para desenvolvimento
 
 ```bash
 python -m venv .venv
@@ -36,8 +55,15 @@ Variáveis de ambiente (nunca colocar no código):
 | `DATABASE_URL` | PostgreSQL em produção (sem ela, usa SQLite local) |
 | `FOCUS_NFE_TOKEN` | Token da API de emissão |
 | `FOCUS_NFE_AMBIENTE` | `homologacao` (padrão) ou `producao` |
+| `ERP_PASTA_DADOS` | Pasta do banco SQLite no computador (padrão: a pasta do sistema) |
+| `ERP_PASTA_BACKUP` | Pasta das cópias de segurança (padrão: `backups` dentro da pasta de dados) |
+| `ERP_BACKUPS_MANTIDOS` | Quantas cópias guardar (padrão 60) |
+| `ERP_PORTA` | Porta local (padrão 8000) |
 
-## Publicar na nuvem (Render)
+No computador essas variáveis ficam no arquivo `.env` (criado pelo `instalar.bat`), que
+não vai para o GitHub.
+
+## Publicar na nuvem (Render), se um dia sair do computador
 
 1. Crie uma conta em https://render.com e conecte o GitHub.
 2. New > Blueprint > escolha este repositório. O `render.yaml` cria o banco e o sistema.

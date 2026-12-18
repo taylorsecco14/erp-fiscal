@@ -3,11 +3,12 @@ certifi==2026.11.20
 charset-normalizer==3.5.3
 dj-database-url==3.2.0
 Django==6.0.11
-gunicorn==27.0.1
+gunicorn==27.0.1; sys_platform != "win32"
 idna==3.22
 psycopg==3.3.10
 psycopg-binary==3.3.10
 requests==2.34.2
 sqlparse==0.6.1
 urllib3==2.8.1
+waitress==3.0.2
 whitenoise==6.12.0
