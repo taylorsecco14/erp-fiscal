@@ -136,6 +136,23 @@ class NotaFiscal(models.Model):
     peso_liquido = models.DecimalField("peso líquido (kg)", max_digits=12, decimal_places=3, default=0)
     peso_bruto = models.DecimalField("peso bruto (kg)", max_digits=12, decimal_places=3, default=0)
 
+    FORMAS_PAGAMENTO = [
+        ("01", "01 - Dinheiro"),
+        ("03", "03 - Cartão de crédito"),
+        ("04", "04 - Cartão de débito"),
+        ("14", "14 - Duplicata mercantil"),
+        ("15", "15 - Boleto bancário"),
+        ("16", "16 - Depósito bancário"),
+        ("17", "17 - PIX"),
+        ("18", "18 - Transferência bancária"),
+        ("90", "90 - Sem pagamento"),
+        ("99", "99 - Outros"),
+    ]
+    indicador_pagamento = models.CharField(
+        "pagamento", max_length=1, choices=[("0", "À vista"), ("1", "A prazo")], default="0"
+    )
+    forma_pagamento = models.CharField("forma de pagamento", max_length=2, choices=FORMAS_PAGAMENTO, default="15")
+
     informacoes_complementares = models.TextField(blank=True)
     referencia_pedido = models.CharField("pedido / processo", max_length=120, blank=True)
 
@@ -191,6 +208,40 @@ class NotaFiscal(models.Model):
         return self.status in (self.Status.RASCUNHO, self.Status.REJEITADA)
 
 
+class DeclaracaoImportacao(models.Model):
+    """Dados da DI ou DUIMP que vão na NF-e de entrada."""
+
+    VIAS = [
+        ("1", "1 - Marítima"),
+        ("2", "2 - Fluvial"),
+        ("4", "4 - Aérea"),
+        ("5", "5 - Postal"),
+        ("6", "6 - Ferroviária"),
+        ("7", "7 - Rodoviária"),
+        ("11", "11 - Courier"),
+    ]
+    INTERMEDIO = [("1", "1 - Conta própria"), ("2", "2 - Conta e ordem"), ("3", "3 - Encomenda")]
+
+    nota = models.OneToOneField(NotaFiscal, on_delete=models.CASCADE, related_name="declaracao_importacao")
+    numero = models.CharField("número da DI / DUIMP", max_length=15)
+    data_registro = models.DateField()
+    local_desembaraco = models.CharField("local do desembaraço", max_length=60)
+    uf_desembaraco = models.CharField("UF do desembaraço", max_length=2, choices=UFS, default="SC")
+    data_desembaraco = models.DateField("data do desembaraço")
+    via_transporte = models.CharField(max_length=2, choices=VIAS, default="1")
+    valor_afrmm = models.DecimalField("AFRMM", **DINHEIRO)
+    forma_intermedio = models.CharField("forma de importação", max_length=1, choices=INTERMEDIO, default="1")
+    codigo_exportador = models.CharField("código do exportador", max_length=60, blank=True)
+    taxa_siscomex = models.DecimalField("taxa Siscomex", **DINHEIRO)
+
+    class Meta:
+        verbose_name = "declaração de importação"
+        verbose_name_plural = "declarações de importação"
+
+    def __str__(self):
+        return f"DI {self.numero}"
+
+
 class ItemNota(models.Model):
     nota = models.ForeignKey(NotaFiscal, on_delete=models.CASCADE, related_name="itens")
     produto = models.ForeignKey(Produto, on_delete=models.PROTECT, null=True, blank=True)
@@ -219,6 +270,9 @@ class ItemNota(models.Model):
     cofins_valor_di = models.DecimalField("COFINS da DI", **DINHEIRO)
     pis_aliquota_di = models.DecimalField("PIS da DI (%)", **PERCENTUAL)
     cofins_aliquota_di = models.DecimalField("COFINS da DI (%)", **PERCENTUAL)
+    adicao_numero = models.PositiveIntegerField("número da adição", null=True, blank=True)
+    adicao_sequencial = models.PositiveIntegerField("sequencial na adição", null=True, blank=True)
+    codigo_fabricante = models.CharField("código do fabricante estrangeiro", max_length=60, blank=True)
 
     # Resultado do cálculo
     cfop = models.CharField("CFOP", max_length=4, blank=True)

@@ -1,6 +1,7 @@
 from django.contrib import admin, messages
 
-from .models import AliquotaUF, ItemNota, NotaFiscal, Operacao
+from . import focus
+from .models import AliquotaUF, DeclaracaoImportacao, ItemNota, NotaFiscal, Operacao
 from .motor import ErroFiscal
 from .servicos import calcular_nota
 
@@ -36,25 +37,31 @@ class ItemNotaInline(admin.TabularInline):
     readonly_fields = ("cfop", "valor_produtos", "valor_ipi", "base_icms", "valor_icms", "valor_pis", "valor_cofins", "valor_difal")
 
 
+class DeclaracaoImportacaoInline(admin.StackedInline):
+    model = DeclaracaoImportacao
+    extra = 0
+    max_num = 1
+
+
 @admin.register(NotaFiscal)
 class NotaFiscalAdmin(admin.ModelAdmin):
     list_display = ("__str__", "destinatario", "operacao", "valor_total", "status", "data_emissao")
     list_filter = ("empresa", "status", "operacao")
     search_fields = ("destinatario__nome", "destinatario__documento", "chave", "numero", "referencia_pedido")
     autocomplete_fields = ("destinatario", "transportadora")
-    inlines = [ItemNotaInline]
-    actions = ["recalcular"]
+    inlines = [DeclaracaoImportacaoInline, ItemNotaInline]
+    actions = ["recalcular", "transmitir", "consultar"]
     readonly_fields = (
-        "status", "serie", "numero", "data_emissao", "chave", "protocolo", "mensagem_sefaz",
+        "status", "ambiente", "serie", "numero", "data_emissao", "chave", "protocolo", "mensagem_sefaz",
         "valor_produtos", "valor_ipi", "base_icms", "valor_icms", "valor_pis", "valor_cofins",
         "base_ibs_cbs", "valor_cbs", "valor_ibs", "valor_difal", "valor_credito_presumido", "valor_total",
     )
     fieldsets = (
-        (None, {"fields": ("empresa", "operacao", "destinatario", ("consumidor_final", "presenca"), "referencia_pedido")}),
+        (None, {"fields": ("empresa", "operacao", "destinatario", ("consumidor_final", "presenca"), ("indicador_pagamento", "forma_pagamento"), "referencia_pedido")}),
         ("Transporte", {"fields": (("modalidade_frete", "transportadora"), ("volumes", "especie", "marca"), ("peso_liquido", "peso_bruto"))}),
         ("Totais calculados", {"fields": (("valor_produtos", "valor_ipi", "valor_total"), ("base_icms", "valor_icms", "valor_difal", "valor_credito_presumido"), ("valor_pis", "valor_cofins"), ("base_ibs_cbs", "valor_cbs", "valor_ibs"))}),
         ("Informações complementares", {"fields": ("informacoes_complementares",)}),
-        ("SEFAZ", {"fields": (("status", "serie", "numero", "data_emissao"), "chave", "protocolo", "mensagem_sefaz")}),
+        ("SEFAZ", {"fields": (("status", "ambiente", "serie", "numero", "data_emissao"), "chave", "protocolo", "mensagem_sefaz")}),
     )
 
     def save_related(self, request, form, formsets, change):
@@ -71,5 +78,24 @@ class NotaFiscalAdmin(admin.ModelAdmin):
         for nota in queryset:
             try:
                 calcular_nota(nota)
+            except ErroFiscal as erro:
+                messages.error(request, f"{nota}: {erro}")
+
+    @admin.action(description="Enviar para a SEFAZ")
+    def transmitir(self, request, queryset):
+        for nota in queryset:
+            try:
+                calcular_nota(nota)
+                nota = focus.transmitir(nota)
+                messages.info(request, f"{nota}: {nota.get_status_display()} {nota.mensagem_sefaz}")
+            except ErroFiscal as erro:
+                messages.error(request, f"{nota}: {erro}")
+
+    @admin.action(description="Consultar situação na SEFAZ")
+    def consultar(self, request, queryset):
+        for nota in queryset:
+            try:
+                nota = focus.consultar(nota)
+                messages.info(request, f"{nota}: {nota.get_status_display()} {nota.mensagem_sefaz}")
             except ErroFiscal as erro:
                 messages.error(request, f"{nota}: {erro}")

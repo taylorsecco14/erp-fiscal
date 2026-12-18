@@ -80,7 +80,10 @@ class Empresa(Endereco):
     inscricao_municipal = models.CharField("inscrição municipal", max_length=20, blank=True)
     crt = models.CharField("regime tributário (CRT)", max_length=1, choices=REGIMES, default="3")
     serie_nfe = models.PositiveIntegerField("série da NF-e", default=2)
-    proximo_numero_nfe = models.PositiveIntegerField("próximo número da NF-e", default=1)
+    proximo_numero_nfe = models.PositiveIntegerField("próximo número da NF-e (produção)", default=1)
+    proximo_numero_homologacao = models.PositiveIntegerField(
+        "próximo número em homologação", default=1, help_text="Numeração separada para as notas de teste."
+    )
     ativa = models.BooleanField(default=True)
 
     class Meta:

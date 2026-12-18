@@ -21,7 +21,7 @@ class EmpresaAdmin(admin.ModelAdmin):
     list_display = ("razao_social", "cnpj", "uf", "serie_nfe", "proximo_numero_nfe", "ativa")
     fieldsets = (
         (None, {"fields": ("razao_social", "nome_fantasia", ("cnpj", "inscricao_estadual", "inscricao_municipal"), "crt", "ativa")}),
-        ("Numeração da NF-e", {"fields": (("serie_nfe", "proximo_numero_nfe"),)}),
+        ("Numeração da NF-e", {"fields": (("serie_nfe", "proximo_numero_nfe", "proximo_numero_homologacao"),)}),
         ENDERECO,
     )
 
