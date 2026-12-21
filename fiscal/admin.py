@@ -55,7 +55,7 @@ class NotaFiscalAdmin(admin.ModelAdmin):
     search_fields = ("destinatario__nome", "destinatario__documento", "chave", "numero", "referencia_pedido")
     autocomplete_fields = ("destinatario", "transportadora")
     inlines = [DeclaracaoImportacaoInline, ItemNotaInline]
-    actions = ["recalcular", "transmitir", "consultar"]
+    actions = ["recalcular", "transmitir", "consultar", "marcar_cancelada_historico"]
     readonly_fields = (
         "informacoes_complementares", "arquivos", "status", "ambiente", "serie", "numero", "data_emissao", "chave", "protocolo", "mensagem_sefaz",
         "valor_produtos", "valor_ipi", "base_icms", "valor_icms", "valor_pis", "valor_cofins",
@@ -68,6 +68,15 @@ class NotaFiscalAdmin(admin.ModelAdmin):
         ("Informações complementares", {"fields": ("observacoes", "informacoes_complementares")}),
         ("SEFAZ", {"fields": (("status", "ambiente", "serie", "numero", "data_emissao"), "chave", "protocolo", "mensagem_sefaz", "arquivos")}),
     )
+
+    @admin.action(description="Marcar como cancelada (só notas do histórico importado)")
+    def marcar_cancelada_historico(self, request, queryset):
+        historico = queryset.filter(status=NotaFiscal.Status.AUTORIZADA, referencia_api="")
+        n = historico.update(status=NotaFiscal.Status.CANCELADA, mensagem_sefaz="Cancelada (histórico, marcada à mão)")
+        ignoradas = queryset.count() - n
+        messages.success(request, f"{n} nota(s) do histórico marcadas como canceladas.")
+        if ignoradas:
+            messages.warning(request, f"{ignoradas} nota(s) ignoradas: só vale para notas importadas e autorizadas. Notas emitidas aqui se cancelam na SEFAZ.")
 
     def get_urls(self):
         extra = [

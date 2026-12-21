@@ -78,3 +78,36 @@ class TelaDeImportacao(TestCase):
         self.assertContains(resposta, "Notas importadas: 1")
         self.assertContains(resposta, "Arquivos com problema: 1")
         self.assertEqual(NotaFiscal.objects.filter(status=NotaFiscal.Status.AUTORIZADA).count(), 1)
+
+
+def evento_cancelamento(chave: str, cstat: str = "135") -> bytes:
+    return f"""<procEventoNFe xmlns="http://www.portalfiscal.inf.br/nfe" versao="1.00">
+<evento versao="1.00"><infEvento Id="ID110111{chave}01"><cOrgao>42</cOrgao><tpAmb>1</tpAmb>
+<CNPJ>02355673000190</CNPJ><chNFe>{chave}</chNFe><dhEvento>2026-12-02T10:00:00-03:00</dhEvento>
+<tpEvento>110111</tpEvento><nSeqEvento>1</nSeqEvento><verEvento>1.00</verEvento>
+<detEvento versao="1.00"><descEvento>Cancelamento</descEvento><nProt>142260000000001</nProt>
+<xJust>Pedido cancelado pelo cliente</xJust></detEvento></infEvento></evento>
+<retEvento versao="1.00"><infEvento><tpAmb>1</tpAmb><cStat>{cstat}</cStat><chNFe>{chave}</chNFe>
+<tpEvento>110111</tpEvento><nProt>142260000000099</nProt></infEvento></retEvento></procEventoNFe>""".encode()
+
+
+class Cancelamentos(TestCase):
+    def setUp(self):
+        call_command("configurar_secco", stdout=StringIO())
+
+    def test_evento_de_cancelamento_vem_depois_da_nota_mesmo_fora_de_ordem(self):
+        from fiscal.importar_nfe import importar_lote
+
+        importar_xml(XML)
+        chave = NotaFiscal.objects.get().chave
+        NotaFiscal.objects.all().delete()
+        relatorio = importar_lote([("a_evento.xml", evento_cancelamento(chave)), ("b_nota.xml", XML)])
+        self.assertEqual((relatorio.notas_criadas, relatorio.notas_canceladas, relatorio.erros), (1, 1, []))
+        self.assertEqual(NotaFiscal.objects.get().status, NotaFiscal.Status.CANCELADA)
+
+    def test_cancelamento_sem_protocolo_e_recusado(self):
+        importar_xml(XML)
+        chave = NotaFiscal.objects.get().chave
+        with self.assertRaises(ErroImportacao):
+            importar_xml(evento_cancelamento(chave, cstat="573"))
+        self.assertEqual(NotaFiscal.objects.get().status, NotaFiscal.Status.AUTORIZADA)

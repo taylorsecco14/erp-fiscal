@@ -32,6 +32,7 @@ class Command(BaseCommand):
         total = importar_lote(_arquivos(caminhos))
         self.stdout.write(
             f"Notas importadas: {total.notas_criadas} | já existiam: {total.notas_existentes} | "
+            f"canceladas: {total.notas_canceladas} | "
             f"clientes/fornecedores novos: {total.participantes_criados} | produtos novos: {total.produtos_criados} | "
             f"com problema: {len(total.erros)}"
         )

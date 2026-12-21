@@ -33,6 +33,7 @@ class Relatorio:
     notas_existentes: int = 0
     participantes_criados: int = 0
     produtos_criados: int = 0
+    notas_canceladas: int = 0
     erros: list[str] = field(default_factory=list)
 
     def somar(self, outro: "Relatorio") -> None:
@@ -40,6 +41,7 @@ class Relatorio:
         self.notas_existentes += outro.notas_existentes
         self.participantes_criados += outro.participantes_criados
         self.produtos_criados += outro.produtos_criados
+        self.notas_canceladas += outro.notas_canceladas
         self.erros.extend(outro.erros)
 
 
@@ -148,6 +150,30 @@ def _operacao(empresa, ide, cfop: str) -> Operacao:
     return operacao
 
 
+CANCELAMENTO = "110111"
+
+
+def _importar_evento(raiz, relatorio: Relatorio) -> Relatorio:
+    """Evento de cancelamento homologado: marca a nota do histórico como cancelada."""
+    evento = raiz.find(".//n:infEvento", NS)
+    tipo = _t(evento, "n:tpEvento")
+    if tipo != CANCELAMENTO:
+        return relatorio  # carta de correção e outros eventos: nada a fazer no histórico
+    retorno = raiz.find(".//n:retEvento/n:infEvento", NS)
+    if retorno is None or _t(retorno, "n:cStat") not in ("135", "155"):
+        raise ErroImportacao("Cancelamento sem protocolo da SEFAZ.")
+    chave = _t(evento, "n:chNFe")
+    nota = NotaFiscal.objects.filter(chave=chave).first()
+    if nota is None:
+        raise ErroImportacao(f"Cancelamento da NF-e {chave}, que não foi importada.")
+    if nota.status != NotaFiscal.Status.CANCELADA:
+        nota.status = NotaFiscal.Status.CANCELADA
+        nota.mensagem_sefaz = f"Cancelada (histórico), protocolo {_t(retorno, 'n:nProt')}"
+        nota.save(update_fields=["status", "mensagem_sefaz"])
+        relatorio.notas_canceladas += 1
+    return relatorio
+
+
 @transaction.atomic
 def importar_xml(conteudo: bytes | str) -> Relatorio:
     relatorio = Relatorio()
@@ -155,6 +181,8 @@ def importar_xml(conteudo: bytes | str) -> Relatorio:
         raiz = ET.fromstring(conteudo)
     except ET.ParseError as erro:
         raise ErroImportacao(f"XML inválido: {erro}") from erro
+    if raiz.tag.endswith("procEventoNFe") or raiz.tag.endswith("evento"):
+        return _importar_evento(raiz, relatorio)
     inf = raiz.find(".//n:infNFe", NS)
     if inf is None:
         raise ErroImportacao("Não é um XML de NF-e.")
@@ -320,7 +348,8 @@ def ler_zip(nome: str, dados) -> Iterator[tuple[str, bytes]]:
 def importar_lote(arquivos) -> Relatorio:
     """Importa vários XMLs; um arquivo com problema não impede os outros."""
     total = Relatorio()
-    for nome, conteudo in arquivos:
+    eventos = []
+    for nome, conteudo in _notas_antes_dos_eventos(arquivos, eventos):
         try:
             total.somar(importar_xml(conteudo))
         except ErroImportacao as erro:
@@ -328,3 +357,14 @@ def importar_lote(arquivos) -> Relatorio:
         except Exception as erro:  # XML fora do padrão esperado: registra e segue
             total.erros.append(f"{nome}: erro inesperado ({type(erro).__name__}: {erro})")
     return total
+
+
+def _notas_antes_dos_eventos(arquivos, eventos: list):
+    """Entrega as notas primeiro e os eventos (cancelamentos) no fim, para achar a nota já importada."""
+    for nome, conteudo in arquivos:
+        cabeca = conteudo[:400] if isinstance(conteudo, bytes) else conteudo[:400].encode()
+        if b"procEventoNFe" in cabeca or b"<evento" in cabeca:
+            eventos.append((nome, conteudo))
+        else:
+            yield nome, conteudo
+    yield from eventos
